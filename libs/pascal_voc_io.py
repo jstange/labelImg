@@ -77,10 +77,12 @@ class PascalVocWriter:
         segmented.text = '0'
         return top
 
-    def add_bnd_box(self, x_min, y_min, x_max, y_max, name, difficult):
+    def add_bnd_box(self, x_min, y_min, x_max, y_max, name, difficult, occluded, reflection):
         bnd_box = {'xmin': x_min, 'ymin': y_min, 'xmax': x_max, 'ymax': y_max}
         bnd_box['name'] = name
         bnd_box['difficult'] = difficult
+        bnd_box['occluded'] = occluded
+        bnd_box['reflection'] = reflection
         self.box_list.append(bnd_box)
 
     def append_objects(self, top):
@@ -99,6 +101,10 @@ class PascalVocWriter:
                 truncated.text = "0"
             difficult = SubElement(object_item, 'difficult')
             difficult.text = str(bool(each_object['difficult']) & 1)
+            occluded = SubElement(object_item, 'occluded')
+            occluded.text = str(bool(each_object['occluded']) & 1)
+            reflection = SubElement(object_item, 'reflection')
+            reflection.text = str(bool(each_object['reflection']) & 1)
             bnd_box = SubElement(object_item, 'bndbox')
             x_min = SubElement(bnd_box, 'xmin')
             x_min.text = str(each_object['xmin'])
@@ -128,7 +134,7 @@ class PascalVocReader:
 
     def __init__(self, file_path):
         # shapes type:
-        # [labbel, [(x1,y1), (x2,y2), (x3,y3), (x4,y4)], color, color, difficult]
+        # [labbel, [(x1,y1), (x2,y2), (x3,y3), (x4,y4)], color, color, difficult, occluded, reflection]
         self.shapes = []
         self.file_path = file_path
         self.verified = False
@@ -140,13 +146,13 @@ class PascalVocReader:
     def get_shapes(self):
         return self.shapes
 
-    def add_shape(self, label, bnd_box, difficult):
+    def add_shape(self, label, bnd_box, difficult, occluded, reflection):
         x_min = int(float(bnd_box.find('xmin').text))
         y_min = int(float(bnd_box.find('ymin').text))
         x_max = int(float(bnd_box.find('xmax').text))
         y_max = int(float(bnd_box.find('ymax').text))
         points = [(x_min, y_min), (x_max, y_min), (x_max, y_max), (x_min, y_max)]
-        self.shapes.append((label, points, None, None, difficult))
+        self.shapes.append((label, points, None, None, difficult, occluded, reflection))
 
     def parse_xml(self):
         assert self.file_path.endswith(XML_EXT), "Unsupported file format"
@@ -165,7 +171,13 @@ class PascalVocReader:
             label = object_iter.find('name').text
             # Add chris
             difficult = False
+            occluded = False
+            reflection = False
             if object_iter.find('difficult') is not None:
                 difficult = bool(int(object_iter.find('difficult').text))
-            self.add_shape(label, bnd_box, difficult)
+            if object_iter.find('occluded') is not None:
+                difficult = bool(int(object_iter.find('occluded').text))
+            if object_iter.find('reflection') is not None:
+                difficult = bool(int(object_iter.find('reflection').text))
+            self.add_shape(label, bnd_box, difficult, occluded, reflection)
         return True

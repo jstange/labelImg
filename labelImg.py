@@ -140,9 +140,21 @@ class MainWindow(QMainWindow, WindowMixin):
         self.edit_button = QToolButton()
         self.edit_button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
 
+        # Occluded objects
+        self.occluded_button = QCheckBox(get_str('useOccluded'))
+        self.occluded_button.setChecked(False)
+        self.occluded_button.stateChanged.connect(self.button_state)
+
+        # Reflected objects
+        self.reflection_button = QCheckBox(get_str('useReflection'))
+        self.reflection_button.setChecked(False)
+        self.reflection_button.stateChanged.connect(self.button_state)
+
         # Add some of widgets to list_layout
         list_layout.addWidget(self.edit_button)
         list_layout.addWidget(self.diffc_button)
+        list_layout.addWidget(self.occluded_button)
+        list_layout.addWidget(self.reflection_button)
         list_layout.addWidget(use_default_label_container)
 
         # Create and add combobox for showing unique labels in group
@@ -444,6 +456,8 @@ class MainWindow(QMainWindow, WindowMixin):
         self.fit_window = False
         # Add Chris
         self.difficult = False
+        self.occluded = False
+        self.reflection = False
 
         # Fix the compatible issue for qt4 and qt5. Convert the QStringList to python list
         if settings.get(SETTING_RECENT_FILES):
@@ -477,6 +491,8 @@ class MainWindow(QMainWindow, WindowMixin):
         self.canvas.set_drawing_color(self.line_color)
         # Add chris
         Shape.difficult = self.difficult
+        Shape.occluded = self.occluded
+        Shape.reflection = self.reflection
 
         def xbool(x):
             if isinstance(x, QVariant):
@@ -749,6 +765,8 @@ class MainWindow(QMainWindow, WindowMixin):
             item = self.label_list.item(self.label_list.count() - 1)
 
         difficult = self.diffc_button.isChecked()
+        occluded = self.occluded_button.isChecked()
+        reflection = self.reflection_button.isChecked()
 
         try:
             shape = self.items_to_shapes[item]
@@ -758,6 +776,12 @@ class MainWindow(QMainWindow, WindowMixin):
         try:
             if difficult != shape.difficult:
                 shape.difficult = difficult
+                self.set_dirty()
+            elif occluded != shape.occluded:
+                shape.occluded = occluded
+                self.set_dirty()
+            elif reflection != shape.reflection:
+                shape.reflection = reflection
                 self.set_dirty()
             else:  # User probably changed item visibility
                 self.canvas.set_shape_visible(shape, item.checkState() == Qt.Checked)
@@ -805,7 +829,7 @@ class MainWindow(QMainWindow, WindowMixin):
 
     def load_labels(self, shapes):
         s = []
-        for label, points, line_color, fill_color, difficult in shapes:
+        for label, points, line_color, fill_color, difficult, occluded, reflection in shapes:
             shape = Shape(label=label)
             for x, y in points:
 
@@ -816,6 +840,8 @@ class MainWindow(QMainWindow, WindowMixin):
 
                 shape.add_point(QPointF(x, y))
             shape.difficult = difficult
+            shape.occluded = occluded
+            shape.reflection = reflection
             shape.close()
             s.append(shape)
 
@@ -856,7 +882,9 @@ class MainWindow(QMainWindow, WindowMixin):
                         fill_color=s.fill_color.getRgb(),
                         points=[(p.x(), p.y()) for p in s.points],
                         # add chris
-                        difficult=s.difficult)
+                        difficult=s.difficult,
+                        occluded=s.occluded,
+                        reflection=s.reflection)
 
         shapes = [format_shape(shape) for shape in self.canvas.shapes]
         # Can add different annotation formats here
@@ -908,6 +936,8 @@ class MainWindow(QMainWindow, WindowMixin):
             shape = self.items_to_shapes[item]
             # Add Chris
             self.diffc_button.setChecked(shape.difficult)
+            self.occluded_button.setChecked(shape.occluded)
+            self.reflection_button.setChecked(shape.reflection)
 
     def label_item_changed(self, item):
         shape = self.items_to_shapes[item]
@@ -941,6 +971,8 @@ class MainWindow(QMainWindow, WindowMixin):
 
         # Add Chris
         self.diffc_button.setChecked(False)
+        self.occluded_button.setChecked(False)
+        self.reflection_button.setChecked(False)
         if text is not None:
             self.prev_label_text = text
             generate_color = generate_color_by_text(text)
@@ -962,7 +994,7 @@ class MainWindow(QMainWindow, WindowMixin):
     def scroll_request(self, delta, orientation):
         units = - delta / (8 * 15)
         bar = self.scroll_bars[orientation]
-        bar.setValue(bar.value() + bar.singleStep() * units)
+        bar.setValue(int(bar.value() + bar.singleStep() * units))
 
     def set_zoom(self, value):
         self.actions.fitWidth.setChecked(False)
@@ -1605,6 +1637,7 @@ def get_main_app(argv=[]):
     Standard boilerplate Qt application code.
     Do everything but app.exec_() -- so that we can test the application in one thread
     """
+
     app = QApplication(argv)
     app.setApplicationName(__appname__)
     app.setWindowIcon(new_icon("app"))
